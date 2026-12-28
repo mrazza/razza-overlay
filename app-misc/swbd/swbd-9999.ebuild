@@ -1,0 +1,95 @@
+# Copyright 2026 Gentoo Authors
+# Distributed under the terms of the GNU General Public License v2
+
+EAPI=8
+
+DOTNET_PKG_COMPAT="10.0"
+NUGETS="
+	microsoft.extensions.configuration.abstractions@11.0.1
+	microsoft.extensions.configuration.binder@11.0.1
+	microsoft.extensions.configuration@11.0.1
+	microsoft.extensions.dependencyinjection.abstractions@11.0.1
+	microsoft.extensions.dependencyinjection@11.0.1
+	microsoft.extensions.logging.abstractions@11.0.1
+	microsoft.extensions.logging.configuration@11.0.1
+	microsoft.extensions.logging.console@11.0.1
+	microsoft.extensions.logging@11.0.1
+	microsoft.extensions.options.configurationextensions@11.0.1
+	microsoft.extensions.options@11.0.1
+	microsoft.extensions.primitives@11.0.1
+	system.commandline@3.0.1
+	system.diagnostics.diagnosticsource@11.0.1
+	system.io.pipelines@11.0.1
+	system.text.encodings.web@11.0.1
+	system.text.json@11.0.1
+"
+
+inherit dotnet-pkg git-r3 systemd udev
+
+DESCRIPTION="Plugin-driven global hotkey daemon for Linux (Wayland/X11 via evdev)"
+HOMEPAGE="https://github.com/mrazza/swbd"
+EGIT_REPO_URI="https://github.com/mrazza/swbd.git"
+SRC_URI="${NUGET_URIS}"
+
+LICENSE="Apache-2.0"
+SLOT="0"
+RESTRICT="test"
+
+DOTNET_PKG_PROJECTS=( "src/Switchboard.Daemon/Switchboard.Daemon.csproj" )
+DOCS=( README.md docs/config.example.json )
+
+src_unpack() {
+	git-r3_src_unpack
+	dotnet-pkg_src_unpack
+}
+
+src_prepare() {
+	dotnet-pkg_src_prepare
+
+	# Point bundled service files at the system-installed binary
+	sed -i 's|%h/.local/bin/swbd|/usr/bin/swbd|' docs/systemd/switchboard.service || die
+	sed -i 's|/usr/local/bin/swbd|/usr/local/bin/swbd|' docs/openrc/switchboard || die
+}
+
+src_configure() {
+	dotnet-pkg-base_info
+
+	# Restore only the daemon project (transitively restores plugins and libs)
+	# so Switchboard.Tests is not restored offline via Switchboard.sln.
+	dotnet-pkg_foreach-project \
+		dotnet-pkg-base_restore "${DOTNET_PKG_RESTORE_EXTRA_ARGS[@]}"
+}
+
+src_install() {
+	# StagePluginsAfterBuild runs with dotnet build --output pointing every
+	# project into DOTNET_PKG_OUTPUT, so it copies all build outputs into
+	# both plugin subdirectories. Keep only each plugin's own assembly/deps.
+	local plugin
+	for plugin in ts6 exec; do
+		local dir="${DOTNET_PKG_OUTPUT}/plugins/${plugin}"
+		local asm="Switchboard.Plugins.${plugin^}"
+		rm -rf "${dir}" || die
+		mkdir -p "${dir}" || die
+		cp "${DOTNET_PKG_OUTPUT}/${asm}.dll" "${DOTNET_PKG_OUTPUT}/${asm}.deps.json" "${dir}/" || die
+	done
+
+	dotnet-pkg-base_install
+	dotnet-pkg-base_dolauncher "/usr/share/${P}/${PN}" "${PN}"
+
+	udev_dorules docs/udev/99-switchboard-uinput.rules
+	systemd_douserunit docs/systemd/switchboard.service
+	newinitd docs/openrc/switchboard switchboard
+
+	einstalldocs
+}
+
+pkg_postinst() {
+	udev_reload
+	elog "To monitor global input events, add your user to the 'input' group:"
+	elog "  usermod -aG input <user>"
+	elog "An example configuration is installed under /usr/share/doc/${PF}/config.example.json."
+}
+
+pkg_postrm() {
+	udev_reload
+}
