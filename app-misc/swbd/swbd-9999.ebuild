@@ -24,7 +24,7 @@ NUGETS="
 	system.text.json@11.0.1
 "
 
-inherit dotnet-pkg git-r3 systemd udev
+inherit dotnet-pkg git-r3
 
 DESCRIPTION="Plugin-driven global hotkey daemon for Linux (Wayland/X11 via evdev)"
 HOMEPAGE="https://github.com/mrazza/swbd"
@@ -41,14 +41,6 @@ DOCS=( README.md docs/config.example.json )
 src_unpack() {
 	git-r3_src_unpack
 	dotnet-pkg_src_unpack
-}
-
-src_prepare() {
-	dotnet-pkg_src_prepare
-
-	# Point bundled service files at the system-installed binary
-	sed -i 's|%h/.local/bin/swbd|/usr/bin/swbd|' docs/systemd/switchboard.service || die
-	sed -i 's|/usr/local/bin/swbd|/usr/local/bin/swbd|' docs/openrc/switchboard || die
 }
 
 src_configure() {
@@ -76,20 +68,24 @@ src_install() {
 	dotnet-pkg-base_install
 	dotnet-pkg-base_dolauncher "/usr/share/${P}/${PN}" "${PN}"
 
-	udev_dorules docs/udev/99-switchboard-uinput.rules
-	systemd_douserunit docs/systemd/switchboard.service
-	newinitd docs/openrc/switchboard switchboard
-
 	einstalldocs
+	docinto udev
+	dodoc docs/udev/99-switchboard-uinput.rules
+	docinto systemd
+	dodoc docs/systemd/switchboard.service
+	docinto openrc
+	dodoc docs/openrc/switchboard
 }
 
 pkg_postinst() {
-	udev_reload
 	elog "To monitor global input events, add your user to the 'input' group:"
 	elog "  usermod -aG input <user>"
-	elog "An example configuration is installed under /usr/share/doc/${PF}/config.example.json."
-}
-
-pkg_postrm() {
-	udev_reload
+	elog "An example configuration is available at:"
+	elog "  /usr/share/doc/${PF}/config.example.json"
+	elog ""
+	elog "udev rules and service files are not installed automatically."
+	elog "Reference templates are provided under /usr/share/doc/${PF}/:"
+	elog "  udev:    udev/99-switchboard-uinput.rules (optional, for key swallowing)"
+	elog "  systemd: systemd/switchboard.service (update ExecStart to /usr/bin/swbd)"
+	elog "  OpenRC:  openrc/switchboard (update command to /usr/bin/swbd)"
 }
