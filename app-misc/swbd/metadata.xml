@@ -8,4 +8,8 @@
 	<upstream>
 		<remote-id type="github">mrazza/swbd</remote-id>
 	</upstream>
+	<use>
+		<flag name="exec">Build and install the exec plugin for running shell commands</flag>
+		<flag name="ts6">Build and install the TeamSpeak 6 Remote Apps plugin</flag>
+	</use>
 </pkgmetadata>

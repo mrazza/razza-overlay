@@ -34,10 +34,25 @@ SRC_URI="https://github.com/mrazza/${PN}/archive/refs/tags/v${PV}.tar.gz -> ${P}
 LICENSE="Apache-2.0"
 SLOT="0"
 KEYWORDS="~amd64"
+IUSE="+exec +ts6"
 RESTRICT="test"
 
 DOTNET_PKG_PROJECTS=( "src/Switchboard.Daemon/Switchboard.Daemon.csproj" )
 DOCS=( README.md docs/config.example.json )
+
+src_prepare() {
+	dotnet-pkg_src_prepare
+
+	local csproj="src/Switchboard.Daemon/Switchboard.Daemon.csproj"
+
+	# StagePluginsAfterBuild/Publish copy unrelated outputs into plugins/ when
+	# dotnet build --output is used; we stage enabled plugins in src_install.
+	sed -i '/<Target Name="StagePluginsAfterBuild"/,/<\/Target>/d' "${csproj}" || die
+	sed -i '/<Target Name="StagePluginsAfterPublish"/,/<\/Target>/d' "${csproj}" || die
+
+	use exec || sed -i '/Switchboard\.Plugins\.Exec\.csproj/d' "${csproj}" || die
+	use ts6 || sed -i '/Switchboard\.Plugins\.Ts6\.csproj/d' "${csproj}" || die
+}
 
 src_configure() {
 	dotnet-pkg-base_info
@@ -49,16 +64,14 @@ src_configure() {
 }
 
 src_install() {
-	# StagePluginsAfterBuild runs with dotnet build --output pointing every
-	# project into DOTNET_PKG_OUTPUT, so it copies all build outputs into
-	# both plugin subdirectories. Keep only each plugin's own assembly/deps.
 	local plugin
-	for plugin in ts6 exec; do
-		local dir="${DOTNET_PKG_OUTPUT}/plugins/${plugin}"
-		local asm="Switchboard.Plugins.${plugin^}"
-		rm -rf "${dir}" || die
-		mkdir -p "${dir}" || die
-		cp "${DOTNET_PKG_OUTPUT}/${asm}.dll" "${DOTNET_PKG_OUTPUT}/${asm}.deps.json" "${dir}/" || die
+	for plugin in exec ts6; do
+		if use "${plugin}"; then
+			local dir="${DOTNET_PKG_OUTPUT}/plugins/${plugin}"
+			local asm="Switchboard.Plugins.${plugin^}"
+			mkdir -p "${dir}" || die
+			mv "${DOTNET_PKG_OUTPUT}/${asm}.dll" "${DOTNET_PKG_OUTPUT}/${asm}.deps.json" "${dir}/" || die
+		fi
 	done
 
 	dotnet-pkg-base_install
