@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>504088+mrazza@users.noreply.github.com</email>
+		<name>Matt Razza</name>
+	</maintainer>
+	<longdescription>
+		Godot Engine is a feature-packed, cross-platform game engine
+		to create 2D and 3D games from a unified interface. This package
+		provides the official prebuilt upstream binary with .NET (C#)
+		support.
+	</longdescription>
+	<upstream>
+		<doc>https://docs.godotengine.org/</doc>
+		<remote-id type="github">godotengine/godot</remote-id>
+		<remote-id type="github">godotengine/godot-builds</remote-id>
+	</upstream>
+</pkgmetadata>
